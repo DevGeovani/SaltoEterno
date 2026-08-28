@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Salto Eterno - Caça-Estrelas</title>
+<style>
+  :root{
+    --player: #ff5d5d;
+    --player-dark: #b23a3a;
+    --ink: #1b1b2a;
+    --panel: #fffaf0;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html, body{
+    overscroll-behavior:none;
+  }
+  body{
+    margin:0;
+    min-height:100vh;
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    background:#12131c;
+    font-family:'Trebuchet MS', 'Segoe UI', sans-serif;
+    color:var(--ink);
+    gap:14px;
+    padding:20px;
+    touch-action:manipulation;
+  }
+  h1{
+    color:var(--panel);
+    font-size:1.5rem;
+    letter-spacing:2px;
+    margin:0;
+    text-transform:uppercase;
+    text-align:center;
+  }
+  #wrap{
+    position:relative;
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow:0 20px 50px rgba(0,0,0,.6), 0 0 0 6px #2a2b3d;
+    width:100%;
+    max-width:480px;
+    aspect-ratio:480/360;
+    touch-action:none;
+  }
+  canvas{
+    display:block;
+    width:100%;
+    height:100%;
+  }
+  /* ---- Touch controls ---- */
+  #touchControls{
+    position:absolute;
+    left:0; right:0; bottom:0;
+    display:none;
+    justify-content:space-between;
+    align-items:flex-end;
+    padding:12px;
+    pointer-events:none;
+    z-index:5;
+  }
+  #touchControls.active{ display:flex; }
+  .padGroup{
+    display:flex;
+    gap:10px;
+    pointer-events:auto;
+  }
+  .padBtn{
+    width:56px;
+    height:56px;
+    border-radius:50%;
+    background:rgba(255,255,255,0.16);
+    border:2px solid rgba(255,255,255,0.55);
+    color:#fff;
+    font-size:22px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action:none;
+    backdrop-filter:blur(2px);
+  }
+  .padBtn:active, .padBtn.pressed{
+    background:rgba(255,255,255,0.4);
+    transform:scale(0.94);
+  }
+  #jumpBtn{
+    width:70px;
+    height:70px;
+    border-radius:50%;
+    background:rgba(255,93,93,0.35);
+    border:2px solid rgba(255,255,255,0.7);
+    color:#fff;
+    font-size:14px;
+    font-weight:bold;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action:none;
+    pointer-events:auto;
+  }
+  #jumpBtn:active, #jumpBtn.pressed{
+    background:rgba(255,93,93,0.6);
+    transform:scale(0.94);
+  }
+  @media (hover:hover) and (pointer:fine){
+    #touchControls{ display:none !important; }
+  }
+  @media (max-width:520px){
+    body{ padding:10px; gap:8px; }
+    h1{ font-size:1.1rem; }
+    #controls{ display:none; }
+  }
+  #hud{
+    position:absolute;
+    top:10px;
+    left:10px;
+    right:10px;
+    display:flex;
+    justify-content:space-between;
+    font-weight:bold;
+    font-size:14px;
+    color:#fff;
+    text-shadow:0 2px 4px rgba(0,0,0,.5);
+    pointer-events:none;
+  }
+  #levelDots{
+    position:absolute;
+    top:34px;
+    left:0;
+    right:0;
+    display:flex;
+    justify-content:center;
+    gap:8px;
+    pointer-events:none;
+  }
+  .dot{
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    background:rgba(255,255,255,0.25);
+    border:1.5px solid rgba(255,255,255,0.6);
+  }
+  .dot.done{ background:#ffd76a; border-color:#ffd76a; }
+  .dot.current{ background:#ff5d5d; border-color:#fff; }
+  #progressBar{
+    position:absolute;
+    left:10px;
+    right:10px;
+    bottom:10px;
+    height:6px;
+    background:rgba(255,255,255,0.25);
+    border-radius:4px;
+    overflow:hidden;
+    pointer-events:none;
+  }
+  #progressFill{
+    height:100%;
+    width:0%;
+    background:#ffd76a;
+    transition:width .1s linear;
+  }
+  #msg{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    background:rgba(20,20,30,.9);
+    color:#fff;
+    padding:24px 32px;
+    border-radius:12px;
+    text-align:center;
+    font-size:1.1rem;
+    display:none;
+    flex-direction:column;
+    gap:12px;
+    min-width:240px;
+  }
+  #msg button{
+    background:var(--player);
+    color:#fff;
+    border:none;
+    padding:9px 16px;
+    border-radius:8px;
+    font-weight:bold;
+    cursor:pointer;
+    font-size:1rem;
+  }
+  #msg button:hover{ background:var(--player-dark); }
+  #controls{
+    color:#aaa;
+    font-size:13px;
+    text-align:center;
+    max-width:480px;
+  }
+  #controls b{ color:#ddd; }
+</style>
+</head>
+<body>
+  <h1>Salto Eterno · Caça-Estrelas</h1>
+  <div id="wrap">
+    <canvas id="game" width="480" height="360"></canvas>
+    <div id="hud">
+      <span id="scoreLabel">Pulos: 0</span>
+      <span id="phaseLabel">Fase 1 de 8</span>
+      <span id="cycleLabel">☀️ Dia</span>
+    </div>
+    <div id="levelDots"></div>
+    <div id="progressBar"><div id="progressFill"></div></div>
+    <div id="touchControls">
+      <div class="padGroup">
+        <div class="padBtn" id="leftBtn">◀</div>
+        <div class="padBtn" id="rightBtn">▶</div>
+      </div>
+      <div id="jumpBtn">PULAR</div>
+    </div>
+    <div id="msg">
+      <div id="msgText"></div>
+      <button id="msgBtn">Continuar</button>
+    </div>
+  </div>
+  <div id="controls">
+    <b>← →</b> ou <b>A / D</b> para mover · <b>Espaço / ↑ / W</b> para pular.
+    A cada pulo o cenário muda: dia vira noite (ou vice-versa) e os espinhos se reorganizam (no chão e em algumas plataformas, sempre deixando espaço livre). Em algumas fases há buracos: caia neles de propósito para reaparecer no topo! Percorra a fase e pegue a estrela ⭐ no final!
+  </div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const scoreLabel = document.getElementById('scoreLabel');
+  const phaseLabel = document.getElementById('phaseLabel');
+  const cycleLabel = document.getElementById('cycleLabel');
+  const levelDotsEl = document.getElementById('levelDots');
+  const progressFill = document.getElementById('progressFill');
+  const msg = document.getElementById('msg');
+  const msgText = document.getElementById('msgText');
+  const msgBtn = document.getElementById('msgBtn');
+  const touchControls = document.getElementById('touchControls');
+  const leftBtn = document.getElementById('leftBtn');
+  const rightBtn = document.getElementById('rightBtn');
+  const jumpBtn = document.getElementById('jumpBtn');
+
+  const GROUND_Y = H - 50;
+  const GRAVITY = 0.52;
+  const JUMP_FORCE = -12.0;
+  const MOVE_SPEED = 3.4;
+  const MIN_GAP = 85;         // minimum clear ground distance between spikes
+  const MIN_STAND = 30;       // minimum clear width needed for player to stand safely
+
+  // ---- Level definitions ----
+  // width: total level length (world px). platforms: static ledges.
+  // star: goal at world coords. groundSpikeCount: how many spikes spawn on the ground.
+  const LEVELS = [
+    {
+      width: 950,
+      platforms: [
+        { x: 650, y: GROUND_Y - 75, w: 110, h: 14 }
+      ],
+      star: { x: 700, y: GROUND_Y - 105 },
+      groundSpikeCount: 3
+    },
+    {
+      width: 1150,
+      platforms: [
+        { x: 300, y: GROUND_Y - 70,  w: 100, h: 14 },
+        { x: 780, y: GROUND_Y - 115, w: 110, h: 14 }
+      ],
+      star: { x: 825, y: GROUND_Y - 145 },
+      groundSpikeCount: 4
+    },
+    {
+      width: 1350,
+      platforms: [
+        { x: 220, y: GROUND_Y - 70,  w: 90,  h: 14 },
+        { x: 460, y: GROUND_Y - 130, w: 90,  h: 14 },
+        { x: 780, y: GROUND_Y - 70,  w: 100, h: 14 },
+        { x: 1050, y: GROUND_Y - 140, w: 100, h: 14 }
+      ],
+      star: { x: 1095, y: GROUND_Y - 170 },
+      groundSpikeCount: 5
+    },
+    {
+      width: 1550,
+      platforms: [
+        { x: 160, y: GROUND_Y - 70,  w: 80, h: 14 },
+        { x: 340, y: GROUND_Y - 120, w: 80, h: 14 },
+        { x: 560, y: GROUND_Y - 70,  w: 80, h: 14 },
+        { x: 800, y: GROUND_Y - 130, w: 90, h: 14 },
+        { x: 1050, y: GROUND_Y - 180, w: 90, h: 14 },
+        { x: 1300, y: GROUND_Y - 120, w: 110, h: 14 }
+      ],
+      star: { x: 1345, y: GROUND_Y - 150 },
+      groundSpikeCount: 6
+    },
+    {
+      width: 1850,
+      platforms: [
+        { x: 120,  y: GROUND_Y - 60,  w: 70, h: 14 },
+        { x: 260,  y: GROUND_Y - 110, w: 70, h: 14 },
+        { x: 400,  y: GROUND_Y - 160, w: 70, h: 14 },
+        { x: 600,  y: GROUND_Y - 110, w: 80, h: 14 },
+        { x: 820,  y: GROUND_Y - 70,  w: 80, h: 14 },
+        { x: 1020, y: GROUND_Y - 130, w: 80, h: 14 },
+        { x: 1230, y: GROUND_Y - 180, w: 90, h: 14 },
+        { x: 1480, y: GROUND_Y - 130, w: 90, h: 14 },
+        { x: 1680, y: GROUND_Y - 195, w: 100, h: 14 }
+      ],
+      star: { x: 1725, y: GROUND_Y - 225 },
+      groundSpikeCount: 6
+    },
+    {
+      // Fase 6: o caminho no chão é cortado por um buraco largo demais para
+      // pular. Caindo nele, você reaparece no topo, bem perto da estrela.
+      width: 780,
+      platforms: [
+        { x: 600, y: GROUND_Y - 90, w: 110, h: 14, noSpike: true } // saída do buraco
+      ],
+      pits: [
+        { x1: 380, x2: 580, toX: 642, toY: (GROUND_Y - 90) - 34 }
+      ],
+      star: { x: 655, y: (GROUND_Y - 90) - 32 },
+      groundSpikeCount: 2
+    },
+    {
+      // Fase 7: um trecho normal de plataformas antes do buraco, depois o
+      // buraco leva direto para o alto, de onde dá pra seguir até a estrela.
+      width: 1150,
+      platforms: [
+        { x: 150, y: GROUND_Y - 70,  w: 80, h: 14 },
+        { x: 760, y: GROUND_Y - 90,  w: 90, h: 14, noSpike: true }, // saída do buraco
+        { x: 930, y: GROUND_Y - 150, w: 100, h: 14 }
+      ],
+      pits: [
+        { x1: 520, x2: 740, toX: 792, toY: (GROUND_Y - 90) - 34 }
+      ],
+      star: { x: 975, y: (GROUND_Y - 150) - 35 },
+      groundSpikeCount: 3
+    },
+    {
+      // Fase 8: dois buracos obrigatórios em sequência, cada um levando a um
+      // novo trecho de plataformas mais alto, até a estrela final no topo.
+      width: 1750,
+      platforms: [
+        { x: 120, y: GROUND_Y - 70,  w: 70, h: 14 },
+        { x: 300, y: GROUND_Y - 120, w: 70, h: 14 },
+        { x: 660, y: GROUND_Y - 90,  w: 90, h: 14, noSpike: true }, // saída buraco 1
+        { x: 850, y: GROUND_Y - 140, w: 80, h: 14 },
+        { x: 1060, y: GROUND_Y - 90, w: 90, h: 14 },
+        { x: 1410, y: GROUND_Y - 170, w: 100, h: 14, noSpike: true }, // saída buraco 2
+        { x: 1560, y: GROUND_Y - 220, w: 110, h: 14 }
+      ],
+      pits: [
+        { x1: 430, x2: 640, toX: 692, toY: (GROUND_Y - 90) - 34 },
+        { x1: 1180, x2: 1390, toX: 1447, toY: (GROUND_Y - 170) - 34 }
+      ],
+      star: { x: 1615, y: (GROUND_Y - 220) - 35 },
+      groundSpikeCount: 5
+    }
+  ];
+
+  let keys = {};
+  let isDay = true;
+  let jumpCount = 0;
+  let levelIndex = 0;
+  let spikes = [];
+  let cameraX = 0;
+  let state = 'playing'; // playing | levelComplete | gameOver | win
+  let transitionT = 0;
+  let starPulse = 0;
+  let skyStars = [];
+  for(let i=0;i<40;i++){
+    skyStars.push({x: Math.random()*W, y: Math.random()*(GROUND_Y-20), r: Math.random()*1.5+0.5, tw: Math.random()*Math.PI*2});
+  }
+
+  const player = {
+    x: 40, y: GROUND_Y - 34, w: 26, h: 34,
+    vx: 0, vy: 0, onGround: true, facing: 1
+  };
+
+  function rectsOverlap(a,b){
+    return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+  }
+  function circleRectOverlap(cx, cy, r, rect){
+    const closestX = Math.max(rect.x, Math.min(cx, rect.x+rect.w));
+    const closestY = Math.max(rect.y, Math.min(cy, rect.y+rect.h));
+    const dx = cx - closestX, dy = cy - closestY;
+    return (dx*dx + dy*dy) < r*r;
+  }
+
+  function currentLevel(){ return LEVELS[levelIndex]; }
+
+  // Returns the solid ground segments [start,end] for a level, excluding
+  // pit ranges (with a safety margin so spikes never spawn inside a hole).
+  function solidGroundSegments(lvl){
+    const pits = (lvl.pits || []).slice().sort((a,b)=>a.x1-b.x1);
+    const segs = [];
+    let cursor = 0;
+    for(const p of pits){
+      const segStart = cursor + (cursor === 0 ? 60 : 45);
+      const segEnd = p.x1 - 45;
+      if(segEnd > segStart) segs.push([segStart, segEnd]);
+      cursor = Math.max(cursor, p.x2);
+    }
+    const lastStart = cursor + (cursor === 0 ? 60 : 45);
+    const lastEnd = lvl.width - 60;
+    if(lastEnd > lastStart) segs.push([lastStart, lastEnd]);
+    return segs;
+  }
+
+  // Returns the pit the given world-x is currently over, or null.
+  function pitAt(lvl, x){
+    const pits = lvl.pits || [];
+    for(const p of pits){
+      if(x >= p.x1 && x <= p.x2) return p;
+    }
+    return null;
+  }
+
+  // Places ground spikes with guaranteed gaps (MIN_GAP) between them so a
+  // clear path always exists, and platform spikes only in a platform's middle
+  // third, always leaving both edges (>= MIN_STAND wide) free to stand/land on.
+  function spawnSpikes(){
+    const lvl = currentLevel();
+    spikes = [];
+
+    // --- ground spikes: pick well-separated slots within solid ground segments ---
+    const segs = solidGroundSegments(lvl);
+    const usedX = [];
+    let attempts = 0;
+    while(spikes.length < lvl.groundSpikeCount && attempts < 400 && segs.length > 0){
+      attempts++;
+      const seg = segs[Math.floor(Math.random()*segs.length)];
+      if(seg[1] <= seg[0]) continue;
+      const sx = seg[0] + Math.random()*(seg[1]-seg[0]);
+      let bad = Math.abs(sx - player.x) < 60 || Math.abs(sx - lvl.star.x) < 45;
+      for(const ux of usedX){ if(Math.abs(ux-sx) < MIN_GAP) bad = true; }
+      if(bad) continue;
+      usedX.push(sx);
+      spikes.push({x: sx, y: GROUND_Y-18, w: 22, h: 18});
+    }
+
+    // --- platform spikes: only in the middle third, edges stay clear ---
+    for(const p of lvl.platforms){
+      if(p.noSpike) continue; // teleport landing spots always stay safe
+      if(p.w < 55) continue; // too narrow to fit a spike and still be passable
+      if(Math.random() < 0.4){
+        const spikeW = 18;
+        const usable = p.w - MIN_STAND*2; // space left after reserving both edges
+        if(usable > spikeW){
+          const offset = MIN_STAND + Math.random()*(usable - spikeW);
+          spikes.push({x: p.x + offset, y: p.y - 18, w: spikeW, h: 18});
+        }
+      }
+    }
+  }
+
+  function resetPlayerToStart(){
+    player.x = 40; player.y = GROUND_Y-34; player.vx=0; player.vy=0; player.onGround=true;
+    cameraX = 0;
+  }
+
+  function startLevel(idx){
+    levelIndex = idx;
+    resetPlayerToStart();
+    spawnSpikes();
+    const lvl = currentLevel();
+    updateHud();
+    if(lvl.pits && lvl.pits.length > 0){
+      state = 'intro';
+      msgText.textContent = '🕳️ Nesta fase existe um buraco no chão! Caia nele de propósito: você reaparece lá no topo e pode continuar dali.';
+      msgBtn.textContent = 'Vamos lá!';
+      msg.style.display = 'flex';
+    } else {
+      state = 'playing';
+      msg.style.display = 'none';
+    }
+  }
+
+  function restartGame(){
+    jumpCount = 0;
+    isDay = true;
+    scoreLabel.textContent = 'Pulos: 0';
+    cycleLabel.textContent = '☀️ Dia';
+    startLevel(0);
+  }
+
+  function updateHud(){
+    phaseLabel.textContent = 'Fase ' + (levelIndex+1) + ' de ' + LEVELS.length;
+    renderDots();
+  }
+
+  function renderDots(){
+    levelDotsEl.innerHTML = '';
+    for(let i=0;i<LEVELS.length;i++){
+      const d = document.createElement('div');
+      d.className = 'dot' + (i < levelIndex ? ' done' : (i === levelIndex ? ' current' : ''));
+      levelDotsEl.appendChild(d);
+    }
+  }
+
+  function triggerWorldChange(){
+    isDay = !isDay;
+    spawnSpikes();
+    jumpCount++;
+    scoreLabel.textContent = 'Pulos: ' + jumpCount;
+    cycleLabel.textContent = isDay ? '☀️ Dia' : '🌙 Noite';
+    transitionT = 1;
+  }
+
+  function onSpikeHit(){
+    state = 'gameOver';
+    msgText.textContent = 'Você tocou em um espinho na Fase ' + (levelIndex+1) + '! Tente de novo.';
+    msgBtn.textContent = 'Tentar novamente';
+    msg.style.display = 'flex';
+  }
+
+  function onStarCollected(){
+    if(levelIndex === LEVELS.length - 1){
+      state = 'win';
+      msgText.textContent = '🏆 Parabéns! Você completou todas as ' + LEVELS.length + ' fases em ' + jumpCount + ' pulos!';
+      msgBtn.textContent = 'Jogar novamente';
+    } else {
+      state = 'levelComplete';
+      msgText.textContent = '⭐ Fase ' + (levelIndex+1) + ' concluída!';
+      msgBtn.textContent = 'Próxima fase';
+    }
+    msg.style.display = 'flex';
+  }
+
+  function handleMsgBtn(){
+    if(state === 'intro'){
+      state = 'playing';
+      msg.style.display = 'none';
+    } else if(state === 'gameOver'){
+      startLevel(levelIndex);
+    } else if(state === 'levelComplete'){
+      startLevel(levelIndex+1);
+    } else if(state === 'win'){
+      restartGame();
+    }
+  }
+  msgBtn.addEventListener('click', handleMsgBtn);
+
+  window.addEventListener('keydown', e=>{
+    keys[e.code] = true;
+    if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+  });
+  window.addEventListener('keyup', e=>{ keys[e.code] = false; });
+
+  // ---- Touch / on-screen controls ----
+  const touch = { left:false, right:false, jump:false };
+
+  function showTouchControlsIfNeeded(){
+    if('ontouchstart' in window || navigator.maxTouchPoints > 0){
+      touchControls.classList.add('active');
+    }
+  }
+  showTouchControlsIfNeeded();
+
+  function bindHold(el, onDown, onUp){
+    const down = (e)=>{ e.preventDefault(); el.classList.add('pressed'); onDown(); };
+    const up = (e)=>{ if(e) e.preventDefault(); el.classList.remove('pressed'); onUp(); };
+    el.addEventListener('touchstart', down, {passive:false});
+    el.addEventListener('touchend', up, {passive:false});
+    el.addEventListener('touchcancel', up, {passive:false});
+    el.addEventListener('mousedown', down);
+    el.addEventListener('mouseup', up);
+    el.addEventListener('mouseleave', up);
+  }
+
+  bindHold(leftBtn,  ()=>{ touch.left = true;  }, ()=>{ touch.left = false;  });
+  bindHold(rightBtn, ()=>{ touch.right = true; }, ()=>{ touch.right = false; });
+  bindHold(jumpBtn,  ()=>{ touch.jump = true;  }, ()=>{ touch.jump = false;  });
+
+  // Tapping the message button shouldn't be blocked by touch-action rules
+  msgBtn.addEventListener('touchend', (e)=>{ e.preventDefault(); handleMsgBtn(); }, {passive:false});
+
+  function update(){
+    if(state !== 'playing') return;
+    const lvl = currentLevel();
+
+    let dir = 0;
+    if(keys['ArrowLeft']||keys['KeyA']||touch.left) dir -= 1;
+    if(keys['ArrowRight']||keys['KeyD']||touch.right) dir += 1;
+    player.vx = dir * MOVE_SPEED;
+    if(dir !== 0) player.facing = dir;
+
+    if((keys['Space']||keys['ArrowUp']||keys['KeyW']||touch.jump) && player.onGround){
+      player.vy = JUMP_FORCE;
+      player.onGround = false;
+      triggerWorldChange();
+    }
+
+    const prevBottom = player.y + player.h;
+    player.vy += GRAVITY;
+    player.x += player.vx;
+    player.y += player.vy;
+
+    if(player.x < 6) player.x = 6;
+    if(player.x + player.w > lvl.width-6) player.x = lvl.width-6-player.w;
+
+    player.onGround = false;
+
+    const cx = player.x + player.w/2;
+    const pit = pitAt(lvl, cx);
+
+    if(!pit && player.y + player.h >= GROUND_Y){
+      player.y = GROUND_Y - player.h;
+      player.vy = 0;
+      player.onGround = true;
+    } else {
+      const newBottom = player.y + player.h;
+      for(const p of lvl.platforms){
+        const horizOverlap = player.x + player.w > p.x && player.x < p.x + p.w;
+        if(horizOverlap && player.vy >= 0 && prevBottom <= p.y + 2 && newBottom >= p.y){
+          player.y = p.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          break;
+        }
+      }
+      // fell deep enough into the pit: teleport up to the exit point
+      if(pit && !player.onGround && player.y > H + 60){
+        player.x = pit.toX;
+        player.y = pit.toY;
+        player.vy = 0;
+        player.onGround = true;
+        transitionT = 1;
+      }
+    }
+
+    // camera follows player, clamped to level bounds
+    cameraX = Math.max(0, Math.min(player.x + player.w/2 - W/2, lvl.width - W));
+
+    const pBox = {x: player.x+4, y: player.y+4, w: player.w-8, h: player.h-4};
+    for(const s of spikes){
+      if(rectsOverlap(pBox, s)){
+        onSpikeHit();
+        return;
+      }
+    }
+
+    const pcx = player.x + player.w/2, pcy = player.y + player.h/2;
+    if(circleRectOverlap(pcx, pcy, player.w/2, {x: lvl.star.x-14, y: lvl.star.y-14, w:28, h:28})){
+      onStarCollected();
+      return;
+    }
+
+    if(transitionT > 0) transitionT -= 0.04;
+    starPulse += 0.08;
+
+    // progress bar
+    const pct = Math.max(0, Math.min(1, player.x / (lvl.width - 60)));
+    progressFill.style.width = (pct*100).toFixed(0) + '%';
+  }
+
+  function draw(){
+    const lvl = currentLevel();
+    const skyTop = isDay ? '#7ec8f2' : '#0b1130';
+    const skyBot = isDay ? '#cdeaff' : '#241a4d';
+    const grad = ctx.createLinearGradient(0,0,0,GROUND_Y);
+    grad.addColorStop(0, skyTop);
+    grad.addColorStop(1, skyBot);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,W,GROUND_Y);
+
+    if(!isDay){
+      ctx.save();
+      for(const st of skyStars){
+        const alpha = 0.4 + 0.6*Math.abs(Math.sin(st.tw + performance.now()/700));
+        ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI*2);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.fillStyle = '#f4f2e8';
+      ctx.beginPath();
+      ctx.arc(W-60, 55, 22, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = '#0b1130';
+      ctx.beginPath();
+      ctx.arc(W-52, 48, 20, 0, Math.PI*2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#ffd76a';
+      ctx.beginPath();
+      ctx.arc(W-60, 55, 26, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      // clouds drift slowly with camera for parallax feel
+      drawCloud(70 - (cameraX*0.2)%320, 60);
+      drawCloud(260 - (cameraX*0.2)%320, 40);
+    }
+
+    ctx.save();
+    ctx.translate(-cameraX, 0);
+
+    // ground: drawn as solid segments, skipping the pit gaps
+    const groundTop = isDay ? '#5a8f3c' : '#2c3a63';
+    const groundBot = isDay ? '#3f6b28' : '#1c2545';
+    const pits = lvl.pits || [];
+    const sortedPits = pits.slice().sort((a,b)=>a.x1-b.x1);
+    let gcursor = 0;
+    const drawGroundSpan = (a,b)=>{
+      if(b<=a) return;
+      ctx.fillStyle = groundTop;
+      ctx.fillRect(a, GROUND_Y, b-a, 6);
+      ctx.fillStyle = groundBot;
+      ctx.fillRect(a, GROUND_Y+6, b-a, H-GROUND_Y-6);
+    };
+    for(const p of sortedPits){
+      drawGroundSpan(gcursor, p.x1);
+      gcursor = Math.max(gcursor, p.x2);
+    }
+    drawGroundSpan(gcursor, lvl.width);
+
+    // pit visuals: dark chasm + a hint arrow pointing down
+    for(const p of sortedPits){
+      const pw = p.x2 - p.x1;
+      const pitGrad = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y+90);
+      pitGrad.addColorStop(0, 'rgba(10,8,20,0.95)');
+      pitGrad.addColorStop(1, 'rgba(10,8,20,0.05)');
+      ctx.fillStyle = pitGrad;
+      ctx.fillRect(p.x1, GROUND_Y, pw, 90);
+      ctx.save();
+      ctx.globalAlpha = 0.6 + 0.3*Math.sin(starPulse*1.5);
+      ctx.fillStyle = '#ffd76a';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('↓', p.x1 + pw/2, GROUND_Y + 30);
+      ctx.restore();
+    }
+
+    for(const p of lvl.platforms){
+      drawPlatform(p);
+      if(p.noSpike){
+        // portal ring marking a safe teleport landing spot
+        ctx.save();
+        const ringPulse = 3 + Math.sin(starPulse*2)*2;
+        ctx.strokeStyle = 'rgba(255,215,106,0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(p.x+p.w/2, p.y-4, p.w/2-6+ringPulse*0.3, 5, 0, 0, Math.PI*2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    for(const s of spikes){
+      drawSpike(s);
+    }
+    drawGoalStar(lvl.star);
+    drawPlayer();
+
+    ctx.restore();
+
+    if(transitionT > 0){
+      ctx.fillStyle = `rgba(255,255,255,${(transitionT*0.35).toFixed(2)})`;
+      ctx.fillRect(0,0,W,GROUND_Y+50);
+    }
+  }
+
+  function drawCloud(x,y){
+    ctx.beginPath();
+    ctx.arc(x,y,14,0,Math.PI*2);
+    ctx.arc(x+16,y-6,16,0,Math.PI*2);
+    ctx.arc(x+32,y,14,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  function drawPlatform(p){
+    ctx.fillStyle = isDay ? '#8a5a34' : '#4a3524';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = isDay ? '#6f9c4a' : '#39527a';
+    ctx.fillRect(p.x, p.y, p.w, 5);
+  }
+
+  function drawSpike(s){
+    ctx.fillStyle = '#8b8272';
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y+s.h);
+    ctx.lineTo(s.x+s.w/2, s.y-6);
+    ctx.lineTo(s.x+s.w, s.y+s.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e8e0d0';
+    ctx.beginPath();
+    ctx.moveTo(s.x+3, s.y+s.h);
+    ctx.lineTo(s.x+s.w/2, s.y-2);
+    ctx.lineTo(s.x+s.w-3, s.y+s.h);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawStarShape(cx, cy, outerR, innerR, rotation){
+    ctx.beginPath();
+    for(let i=0;i<10;i++){
+      const r = (i%2===0) ? outerR : innerR;
+      const a = rotation + i*Math.PI/5;
+      const x = cx + Math.cos(a)*r;
+      const y = cy + Math.sin(a)*r;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+  }
+
+  function drawGoalStar(star){
+    const bob = Math.sin(starPulse) * 4;
+    const cy = star.y + bob;
+    ctx.save();
+    ctx.shadowColor = '#ffd76a';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#ffd76a';
+    drawStarShape(star.x, cy, 13, 5.5, -Math.PI/2);
+    ctx.fill();
+    ctx.strokeStyle = '#c98f1f';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPlayer(){
+    ctx.save();
+    ctx.translate(player.x + player.w/2, player.y + player.h/2);
+    ctx.fillStyle = '#ff5d5d';
+    ctx.beginPath();
+    ctx.roundRect(-player.w/2, -player.h/2, player.w, player.h, 6);
+    ctx.fill();
+    ctx.fillStyle = '#b23a3a';
+    ctx.fillRect(-player.w/2, player.h/2-10, player.w, 6);
+    ctx.fillStyle = '#fff';
+    const eyeOffset = player.facing >= 0 ? 4 : -4;
+    ctx.beginPath();
+    ctx.arc(eyeOffset, -6, 5, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#1b1b2a';
+    ctx.beginPath();
+    ctx.arc(eyeOffset + player.facing*2, -6, 2.2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if(!CanvasRenderingContext2D.prototype.roundRect){
+    CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+      this.moveTo(x+r,y);
+      this.arcTo(x+w,y,x+w,y+h,r);
+      this.arcTo(x+w,y+h,x,y+h,r);
+      this.arcTo(x,y+h,x,y,r);
+      this.arcTo(x,y,x+w,y,r);
+      this.closePath();
+      return this;
+    };
+  }
+
+  function loop(){
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  startLevel(0);
+  loop();
+})();
+</script>
+</body>
+</html>
