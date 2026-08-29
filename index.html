@@ -38,13 +38,20 @@
     text-transform:uppercase;
     text-align:center;
   }
+  #gameArea{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    width:100%;
+    max-width:480px;
+    gap:10px;
+  }
   #wrap{
     position:relative;
     border-radius:14px;
     overflow:hidden;
     box-shadow:0 20px 50px rgba(0,0,0,.6), 0 0 0 6px #2a2b3d;
     width:100%;
-    max-width:480px;
     aspect-ratio:480/360;
     touch-action:none;
   }
@@ -53,63 +60,68 @@
     width:100%;
     height:100%;
   }
-  /* ---- Touch controls ---- */
+  /* ---- Touch controls: dedicated bar BELOW the game view, never overlapping gameplay ---- */
   #touchControls{
-    position:absolute;
-    left:0; right:0; bottom:0;
     display:none;
     justify-content:space-between;
-    align-items:flex-end;
-    padding:12px;
-    pointer-events:none;
-    z-index:5;
+    align-items:center;
+    width:100%;
+    box-sizing:border-box;
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    background:linear-gradient(#20223a, #181a2c);
+    border-radius:14px;
+    box-shadow:0 8px 24px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,0.06);
   }
   #touchControls.active{ display:flex; }
   .padGroup{
     display:flex;
-    gap:10px;
-    pointer-events:auto;
+    gap:16px;
   }
   .padBtn{
-    width:56px;
-    height:56px;
+    width:64px;
+    height:64px;
     border-radius:50%;
-    background:rgba(255,255,255,0.16);
-    border:2px solid rgba(255,255,255,0.55);
+    background:linear-gradient(#3a3d5c, #2a2c47);
+    border:2px solid rgba(255,255,255,0.35);
+    box-shadow:0 4px 10px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,0.15);
     color:#fff;
-    font-size:22px;
+    font-size:26px;
     display:flex;
     align-items:center;
     justify-content:center;
     user-select:none;
     -webkit-user-select:none;
     touch-action:none;
-    backdrop-filter:blur(2px);
+    transition:transform .06s ease, background .06s ease;
   }
   .padBtn:active, .padBtn.pressed{
-    background:rgba(255,255,255,0.4);
-    transform:scale(0.94);
+    background:linear-gradient(#4a4e78, #383a5e);
+    transform:scale(0.92);
+    box-shadow:0 2px 6px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,0.2);
   }
   #jumpBtn{
-    width:70px;
-    height:70px;
+    width:82px;
+    height:82px;
     border-radius:50%;
-    background:rgba(255,93,93,0.35);
-    border:2px solid rgba(255,255,255,0.7);
+    background:linear-gradient(#ff6b6b, #d64545);
+    border:2px solid rgba(255,255,255,0.5);
+    box-shadow:0 4px 12px rgba(214,69,69,.5), inset 0 1px 1px rgba(255,255,255,0.25);
     color:#fff;
-    font-size:14px;
+    font-size:15px;
     font-weight:bold;
+    letter-spacing:0.5px;
     display:flex;
     align-items:center;
     justify-content:center;
     user-select:none;
     -webkit-user-select:none;
     touch-action:none;
-    pointer-events:auto;
+    transition:transform .06s ease, background .06s ease;
   }
   #jumpBtn:active, #jumpBtn.pressed{
-    background:rgba(255,93,93,0.6);
-    transform:scale(0.94);
+    background:linear-gradient(#ff8080, #c93d3d);
+    transform:scale(0.92);
+    box-shadow:0 2px 6px rgba(214,69,69,.5), inset 0 1px 1px rgba(255,255,255,0.3);
   }
   @media (hover:hover) and (pointer:fine){
     #touchControls{ display:none !important; }
@@ -118,6 +130,11 @@
     body{ padding:10px; gap:8px; }
     h1{ font-size:1.1rem; }
     #controls{ display:none; }
+  }
+  @media (max-width:360px){
+    .padBtn{ width:56px; height:56px; font-size:22px; }
+    #jumpBtn{ width:72px; height:72px; font-size:13px; }
+    .padGroup{ gap:12px; }
   }
   #hud{
     position:absolute;
@@ -206,15 +223,21 @@
 </head>
 <body>
   <h1>Salto Eterno · Caça-Estrelas</h1>
-  <div id="wrap">
-    <canvas id="game" width="480" height="360"></canvas>
-    <div id="hud">
-      <span id="scoreLabel">Pulos: 0</span>
-      <span id="phaseLabel">Fase 1 de 8</span>
-      <span id="cycleLabel">☀️ Dia</span>
+  <div id="gameArea">
+    <div id="wrap">
+      <canvas id="game" width="480" height="360"></canvas>
+      <div id="hud">
+        <span id="scoreLabel">Pulos: 0</span>
+        <span id="phaseLabel">Fase 1 de 11</span>
+        <span id="cycleLabel">☀️ Dia</span>
+      </div>
+      <div id="levelDots"></div>
+      <div id="progressBar"><div id="progressFill"></div></div>
+      <div id="msg">
+        <div id="msgText"></div>
+        <button id="msgBtn">Continuar</button>
+      </div>
     </div>
-    <div id="levelDots"></div>
-    <div id="progressBar"><div id="progressFill"></div></div>
     <div id="touchControls">
       <div class="padGroup">
         <div class="padBtn" id="leftBtn">◀</div>
@@ -222,14 +245,10 @@
       </div>
       <div id="jumpBtn">PULAR</div>
     </div>
-    <div id="msg">
-      <div id="msgText"></div>
-      <button id="msgBtn">Continuar</button>
-    </div>
   </div>
   <div id="controls">
     <b>← →</b> ou <b>A / D</b> para mover · <b>Espaço / ↑ / W</b> para pular.
-    A cada pulo o cenário muda: dia vira noite (ou vice-versa) e os espinhos se reorganizam (no chão e em algumas plataformas, sempre deixando espaço livre). Em algumas fases há buracos: caia neles de propósito para reaparecer no topo! Percorra a fase e pegue a estrela ⭐ no final!
+    A cada pulo o cenário muda: dia vira noite (ou vice-versa) e os espinhos se reorganizam (no chão e em algumas plataformas, sempre deixando espaço livre). Em algumas fases há buracos: caia neles de propósito para reaparecer no topo! Em outras, você ganha um pulo duplo — pule de novo no ar para alcançar lugares mais altos e distantes (mas cuidado com vãos sem fundo: se cair neles é fase perdida). Percorra a fase e pegue a estrela ⭐ no final!
   </div>
 
 <script>
@@ -365,10 +384,52 @@
       ],
       star: { x: 1615, y: (GROUND_Y - 220) - 35 },
       groundSpikeCount: 5
+    },
+    {
+      // Fase 9: introdução ao pulo duplo. A plataforma da estrela é alta
+      // demais para um pulo só — pule de novo no ar para ganhar mais altura.
+      width: 900,
+      doubleJump: true,
+      platforms: [
+        { x: 600, y: GROUND_Y - 190, w: 110, h: 14 }
+      ],
+      star: { x: 655, y: (GROUND_Y - 190) - 32 },
+      groundSpikeCount: 3
+    },
+    {
+      // Fase 10: um vão sem fundo largo demais para um pulo só — caia nele e
+      // é fase perdida! Use o pulo duplo pra atravessar. Depois, mais uma
+      // plataforma alta que também só se alcança com pulo duplo.
+      width: 1150,
+      doubleJump: true,
+      pits: [
+        { x1: 450, x2: 650 } // vão letal (sem teleporte) — não caia aqui!
+      ],
+      platforms: [
+        { x: 900, y: GROUND_Y - 175, w: 100, h: 14 }
+      ],
+      star: { x: 945, y: (GROUND_Y - 175) - 35 },
+      groundSpikeCount: 4
+    },
+    {
+      // Fase 11: a mais difícil. Combina uma plataforma altíssima, um vão
+      // letal e a plataforma final — tudo exigindo pulo duplo bem calculado.
+      width: 1400,
+      doubleJump: true,
+      platforms: [
+        { x: 400,  y: GROUND_Y - 250, w: 80,  h: 14 },
+        { x: 1150, y: GROUND_Y - 220, w: 100, h: 14 }
+      ],
+      pits: [
+        { x1: 600, x2: 800 } // vão letal (sem teleporte)
+      ],
+      star: { x: 1195, y: (GROUND_Y - 220) - 35 },
+      groundSpikeCount: 5
     }
   ];
 
   let keys = {};
+  let prevJumpInput = false;
   let isDay = true;
   let jumpCount = 0;
   let levelIndex = 0;
@@ -384,7 +445,7 @@
 
   const player = {
     x: 40, y: GROUND_Y - 34, w: 26, h: 34,
-    vx: 0, vy: 0, onGround: true, facing: 1
+    vx: 0, vy: 0, onGround: true, facing: 1, jumpsUsed: 0
   };
 
   function rectsOverlap(a,b){
@@ -465,8 +526,9 @@
   }
 
   function resetPlayerToStart(){
-    player.x = 40; player.y = GROUND_Y-34; player.vx=0; player.vy=0; player.onGround=true;
+    player.x = 40; player.y = GROUND_Y-34; player.vx=0; player.vy=0; player.onGround=true; player.jumpsUsed=0;
     cameraX = 0;
+    prevJumpInput = false;
   }
 
   function startLevel(idx){
@@ -475,9 +537,17 @@
     spawnSpikes();
     const lvl = currentLevel();
     updateHud();
-    if(lvl.pits && lvl.pits.length > 0){
+
+    const hasTeleportPit = (lvl.pits || []).some(p => p.toX !== undefined);
+    const hasLethalGap = (lvl.pits || []).some(p => p.toX === undefined);
+    const introLines = [];
+    if(lvl.doubleJump) introLines.push('🦘 Nesta fase você pode pular DUAS vezes no ar! Toque em pular de novo antes de cair, pra ganhar mais altura e distância.');
+    if(hasTeleportPit) introLines.push('🕳️ Existe um buraco no chão: caia nele de propósito e você reaparece lá no topo!');
+    if(hasLethalGap) introLines.push('⚠️ Existe um vão sem fundo: se cair nele é fase perdida — pule por cima!');
+
+    if(introLines.length > 0){
       state = 'intro';
-      msgText.textContent = '🕳️ Nesta fase existe um buraco no chão! Caia nele de propósito: você reaparece lá no topo e pode continuar dali.';
+      msgText.textContent = introLines.join(' ');
       msgBtn.textContent = 'Vamos lá!';
       msg.style.display = 'flex';
     } else {
@@ -520,6 +590,13 @@
   function onSpikeHit(){
     state = 'gameOver';
     msgText.textContent = 'Você tocou em um espinho na Fase ' + (levelIndex+1) + '! Tente de novo.';
+    msgBtn.textContent = 'Tentar novamente';
+    msg.style.display = 'flex';
+  }
+
+  function onFallDeath(){
+    state = 'gameOver';
+    msgText.textContent = 'Você caiu no vazio da Fase ' + (levelIndex+1) + '! Tente de novo.';
     msgBtn.textContent = 'Tentar novamente';
     msg.style.display = 'flex';
   }
@@ -595,10 +672,21 @@
     player.vx = dir * MOVE_SPEED;
     if(dir !== 0) player.facing = dir;
 
-    if((keys['Space']||keys['ArrowUp']||keys['KeyW']||touch.jump) && player.onGround){
-      player.vy = JUMP_FORCE;
-      player.onGround = false;
-      triggerWorldChange();
+    const jumpInputNow = !!(keys['Space']||keys['ArrowUp']||keys['KeyW']||touch.jump);
+    const jumpEdge = jumpInputNow && !prevJumpInput;
+    prevJumpInput = jumpInputNow;
+
+    if(jumpEdge){
+      if(player.onGround){
+        player.vy = JUMP_FORCE;
+        player.onGround = false;
+        player.jumpsUsed = 1;
+        triggerWorldChange();
+      } else if(lvl.doubleJump && player.jumpsUsed < 2){
+        player.vy = JUMP_FORCE * 0.95;
+        player.jumpsUsed = 2;
+        triggerWorldChange();
+      }
     }
 
     const prevBottom = player.y + player.h;
@@ -618,6 +706,7 @@
       player.y = GROUND_Y - player.h;
       player.vy = 0;
       player.onGround = true;
+      player.jumpsUsed = 0;
     } else {
       const newBottom = player.y + player.h;
       for(const p of lvl.platforms){
@@ -626,16 +715,23 @@
           player.y = p.y - player.h;
           player.vy = 0;
           player.onGround = true;
+          player.jumpsUsed = 0;
           break;
         }
       }
-      // fell deep enough into the pit: teleport up to the exit point
+      // fell deep enough into the pit: teleport if it's an exit pit, otherwise it's a lethal gap
       if(pit && !player.onGround && player.y > H + 60){
-        player.x = pit.toX;
-        player.y = pit.toY;
-        player.vy = 0;
-        player.onGround = true;
-        transitionT = 1;
+        if(pit.toX !== undefined){
+          player.x = pit.toX;
+          player.y = pit.toY;
+          player.vy = 0;
+          player.onGround = true;
+          player.jumpsUsed = 0;
+          transitionT = 1;
+        } else {
+          onFallDeath();
+          return;
+        }
       }
     }
 
@@ -725,20 +821,26 @@
     }
     drawGroundSpan(gcursor, lvl.width);
 
-    // pit visuals: dark chasm + a hint arrow pointing down
+    // pit visuals: gold "fall here" chasm for teleport pits, red "danger" chasm for lethal gaps
     for(const p of sortedPits){
       const pw = p.x2 - p.x1;
+      const isTeleport = p.toX !== undefined;
       const pitGrad = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y+90);
-      pitGrad.addColorStop(0, 'rgba(10,8,20,0.95)');
-      pitGrad.addColorStop(1, 'rgba(10,8,20,0.05)');
+      if(isTeleport){
+        pitGrad.addColorStop(0, 'rgba(10,8,20,0.95)');
+        pitGrad.addColorStop(1, 'rgba(10,8,20,0.05)');
+      } else {
+        pitGrad.addColorStop(0, 'rgba(70,10,14,0.95)');
+        pitGrad.addColorStop(1, 'rgba(70,10,14,0.05)');
+      }
       ctx.fillStyle = pitGrad;
       ctx.fillRect(p.x1, GROUND_Y, pw, 90);
       ctx.save();
       ctx.globalAlpha = 0.6 + 0.3*Math.sin(starPulse*1.5);
-      ctx.fillStyle = '#ffd76a';
+      ctx.fillStyle = isTeleport ? '#ffd76a' : '#ff6b6b';
       ctx.font = 'bold 20px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('↓', p.x1 + pw/2, GROUND_Y + 30);
+      ctx.fillText(isTeleport ? '↓' : '⚠', p.x1 + pw/2, GROUND_Y + 30);
       ctx.restore();
     }
 
